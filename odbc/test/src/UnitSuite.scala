@@ -8,8 +8,21 @@ class UnitSuite extends munit.FunSuite:
     val s = Mssql.connectionString("db.example.com", "sa", "a;b}c", port = 1500, trustServerCertificate = true)
     assertEquals(
       s,
-      "DRIVER={ODBC Driver 18 for SQL Server};SERVER={tcp:db.example.com,1500};DATABASE={master};UID={sa};" +
-        "PWD={a;b}}c};TrustServerCertificate={yes};"
+      "DRIVER={ODBC Driver 18 for SQL Server};SERVER={tcp:db.example.com,1500};DATABASE={master};" +
+        "TrustServerCertificate={yes};UID={sa};PWD={a;b}}c};"
+    )
+  }
+
+  test("a managed identity has no password, and a UID only if user assigned") {
+    val common = "DRIVER={ODBC Driver 18 for SQL Server};SERVER={tcp:db.example.com,1433};DATABASE={app};" +
+      "TrustServerCertificate={no};"
+    assertEquals(
+      Mssql.managedIdentityConnectionString("db.example.com", database = "app"),
+      common + "Authentication={ActiveDirectoryMsi};"
+    )
+    assertEquals(
+      Mssql.managedIdentityConnectionString("db.example.com", Some("my-id"), database = "app"),
+      common + "UID={my-id};Authentication={ActiveDirectoryMsi};"
     )
   }
 

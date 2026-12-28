@@ -25,6 +25,15 @@ Using.resource(Connection.open(url)) { db =>
 }
 ```
 
+On Azure, sign in with a managed identity instead of a password:
+
+```scala
+Mssql.managedIdentityConnectionString("myserver.database.windows.net", database = "app")
+```
+
+For a user assigned identity, add `userAssignedId = Some(...)`: its client id on App Service and Container Instances, its
+object id elsewhere.
+
 `io.github.quafadas.odbc.bindings` has the raw C API, for anything not covered.
 
 ## Requirements
