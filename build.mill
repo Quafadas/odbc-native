@@ -1,0 +1,82 @@
+//| mill-version: 1.4.2
+//| mill-jvm-version: 21
+//| mvnDeps:
+//| - org.testcontainers:testcontainers-mssqlserver:2.0.5
+//| - com.microsoft.sqlserver:mssql-jdbc:13.6.3.jre11
+
+package build
+
+import mill.*, mill.scalalib.*, mill.scalanativelib.*, mill.scalalib.publish.*
+import mill.util.VcsVersion
+import org.testcontainers.mssqlserver.MSSQLServerContainer
+
+object V:
+  val scala = "3.9.0"
+  val scalaNative = "0.5.14"
+  val munit = "1.3.7"
+end V
+
+object odbc extends ScalaNativeModule, PublishModule:
+  def scalaVersion = V.scala
+  def scalaNativeVersion = V.scalaNative
+  def scalacOptions = super.scalacOptions() ++ Seq("-Wunused:all", "-deprecation", "-feature")
+
+  def artifactName = "odbc-native"
+  def publishVersion = VcsVersion.vcsState().format()
+  def pomSettings = PomSettings(
+    description = "ODBC for Scala Native, tested against Microsoft SQL Server",
+    organization = "io.github.quafadas",
+    url = "https://github.com/Quafadas/odbc-native",
+    licenses = Seq(License.`Apache-2.0`),
+    versionControl = VersionControl.github("Quafadas", "odbc-native"),
+    developers = Seq(Developer("quafadas", "Simon Parten", "https://github.com/quafadas"))
+  )
+
+  trait Tests extends ScalaNativeTests, TestModule.Munit:
+    def munitVersion = V.munit
+  end Tests
+
+  /** Needs unixODBC (to link), but neither a database driver nor docker. */
+  object test extends Tests
+
+  /** Needs docker, and Microsoft ODBC Driver 18. */
+  object integration extends Tests:
+    /** Override to test another server version, e.g. `MSSQL_IMAGE=mcr.microsoft.com/mssql/server:2025-latest`. */
+    def image = Task.Input {
+      Task.env.getOrElse("MSSQL_IMAGE", "mcr.microsoft.com/mssql/server:2022-latest")
+    }
+
+    /** Testcontainers is a JVM library, so a native test binary can't use it. Mill can: this worker owns the container,
+      * and the tests get its coordinates from the environment.
+      *
+      * The container is reused for as long as the mill daemon lives. When it stops, Testcontainers' reaper removes it.
+      */
+    def sqlServer = Task.Worker { SqlServer(image()) }
+
+    /** `forkEnv` is cached on disk, but the container doesn't survive the daemon. This invalidates one with the other. */
+    def session = Task.Input { SqlServer.session }
+
+    def forkEnv = Task {
+      session()
+      super.forkEnv() ++ sqlServer().env
+    }
+  end integration
+end odbc
+
+class SqlServer(image: String) extends AutoCloseable:
+  private val container = MSSQLServerContainer(image).acceptLicense()
+  container.start()
+
+  val env: Map[String, String] = Map(
+    "MSSQL_HOST" -> container.getHost,
+    "MSSQL_PORT" -> container.getMappedPort(1433).toString,
+    "MSSQL_USER" -> container.getUsername,
+    "MSSQL_PASSWORD" -> container.getPassword
+  )
+
+  def close(): Unit = container.stop()
+end SqlServer
+
+object SqlServer:
+  val session: String = java.util.UUID.randomUUID().toString
+end SqlServer

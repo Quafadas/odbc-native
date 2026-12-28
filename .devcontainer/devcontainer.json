@@ -1,0 +1,13 @@
+{
+  "name": "odbc-native",
+  "image": "mcr.microsoft.com/devcontainers/base:noble",
+  "features": {
+    "ghcr.io/devcontainers/features/java:1": { "version": "21" },
+    // The integration tests start SQL Server in docker
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "customizations": {
+    "vscode": { "extensions": ["scalameta.metals", "usernamehw.errorlens"] }
+  },
+  "postCreateCommand": "./scripts/install-odbc.sh --mssql"
+}

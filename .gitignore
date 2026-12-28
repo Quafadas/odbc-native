@@ -1,0 +1,9 @@
+out/
+.metals/
+.bsp/
+.bloop/
+.scala-build/
+.idea/
+.vscode/settings.json
+.cellar/
+.DS_Store
